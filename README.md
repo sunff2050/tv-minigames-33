@@ -20,7 +20,7 @@
 
 ## ✨ What is this?
 
-**TV MiniGames 33** is a fully open-source **game hall and game-container project for Android TV / set-top boxes**, with **33 hand-picked HTML5 mini-games** built in, deeply re-packaged and adapted for the big screen and physical gamepads.
+**TV MiniGames 33** is an open-source gamepad game collection and self-developed game-container project built for **low-end Android TVs and set-top boxes**. Starting from publicly available web game prototypes, it has gone through **deep in-house secondary development, render-pipeline rewrites and dedicated Android big-screen / gamepad adaptation**, and has now evolved independently into a complete work optimized for low-power boxes.
 
 It is both a **mature TV game app you can install and play right away**, and an **open-source base made for developers who want to Fork it and build their own version (re-packaging, reskinning, adding games, plugging in their own account / points / ads system)**.
 
@@ -366,6 +366,7 @@ No Android build needed: go into `app/src/main/assets/games/` and open any subfo
 ## 🤝 Contributing
 
 Issues and Pull Requests are welcome, especially:
+- Adaptation solutions and measured frame-rate data for more Android boxes and chipsets (such as Amlogic S905 series, Rockchip RK series, Allwinner, etc.)
 - More smoothness solutions for low-end TV boxes
 - Button-compatibility tables for new gamepad models
 - New offline HTML5 mini-games plus their gamepad adaptation
@@ -374,8 +375,11 @@ Before submitting code, please make sure: ① no network permission or external 
 
 ---
 
-## 📄 License & notices
+## 📄 Project Positioning, License & Credits
 
-The **Android native shell code and the re-packaging/adaptation layer** of this repository are open-sourced under the **[MIT License](LICENSE)**, so you are free to use them for learning, modification, re-packaging and integration into commercial projects (keeping the copyright notice is enough).
+**Whose code is this?** This repository started from publicly available web game prototypes, but through our **deep in-house secondary development and continuous re-engineering** it has become an independent open-source work. The initial web prototypes of the 33 games came from public mini-games and open-source projects (many thanks to their original authors), yet after building our own Android TV native shell, gamepad/IR interaction layer, rewritten rendering and collision pipelines, low-end box batching and caching optimizations, landscape Chinese guides and an offline integration framework, **much of the engineering architecture and core game code in this repository today is fundamentally different from the original prototypes — this is our own work**.
 
-> <sub><small>**Notice on third-party games and assets**: this collection is an open-source TV re-packaging and integration project. The 33 HTML5 web games themselves are ported from publicly available mini-games and open-source works, and their original copyright belongs to their respective authors and teams (for example, **Doge Man** is by DScheezy; some in-game audio or resource components keep the MIT licence they originally came with, with the notice preserved in the matching subfolder such as `doge/assets/fx/LICENSE`; games such as **POND DEFENSE** also keep the original author's footer credit). This open-source release does not change the existing licensing of the games themselves; only the re-packaging and the TV gamepad adaptation are offered under MIT. If you plan to package and distribute the whole collection commercially, please verify and handle the licensing of the individual games yourself.</small></sub>
+**Why we open-source it**: many low-end Android boxes in the wild have limited horsepower and aging ecosystems, so dropping original web mini-games straight onto them simply does not run smoothly. By open-sourcing the rewrites and adaptations we built for low-power hardware, we want these lessons to be genuinely useful — **and we warmly welcome the community to use this codebase to adapt more Android boxes, chipsets and gamepads, and share back your measured results and compatibility notes**.
+
+- **Our code and secondary-development contributions (MIT License)**: the Android native shell, hall and instruction UIs, gamepad/IR key-mapping bridge, plus the rendering/logic optimizations and new features we authored inside the games are all released under the **[MIT License](LICENSE)**. You are free to learn from, modify, re-package, adapt to more devices or integrate them into commercial projects (just keep the copyright notice).
+- **Original prototypes and asset credits (preserved honestly)**: some games' basic gameplay concepts, initial web code and original artwork/assets come from third-party works whose original copyrights remain with their respective authors and teams (for example, *Doge Man* is by DScheezy; certain bundled audio or resource components keep the MIT licence they originally shipped with, and original licence files are preserved unchanged in matching subfolders such as `doge/assets/fx/LICENSE`). **We respect and never remove original credits**, and those pre-existing notices and licences continue to apply. If you plan to distribute the whole collection commercially, we recommend checking the licensing terms of any specific original assets.

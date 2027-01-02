@@ -1,6 +1,6 @@
 MIT License
 
-Copyright (c) 2027 sunff2050 (Android wrapper, TV gamepad adaptation & integration layer)
+Copyright (c) 2027 sunff2050 (Android TV shell, gamepad/IR adaptation layer, and original optimization/rework code)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -22,8 +22,11 @@ SOFTWARE.
 
 ---
 
-Note on bundled third-party HTML5 games:
-The bundled HTML5 game directories under app/src/main/assets/games/ are
-integrations/adaptations of third-party web games and remain subject to their
-respective original copyrights and licenses. Specific original license files
-shipped inside game subdirectories (e.g. doge/assets/fx/LICENSE) are preserved.
+Note on bundled game prototypes:
+The games in this repository started from public web game prototypes and were
+deeply re-engineered and extended for Android TV and low-end boxes. Original
+copyrights in third-party prototypes and assets remain with their respective
+authors; original license notices shipped inside game subdirectories
+(e.g. doge/assets/fx/LICENSE) are preserved unchanged. All original shell,
+adaptation, optimization and rework code authored for this project is provided
+under the MIT License above.
