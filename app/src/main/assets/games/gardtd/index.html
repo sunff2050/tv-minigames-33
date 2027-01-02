@@ -484,7 +484,7 @@ const seeds=[
 const breeds=[{hp:5,speed:.36},{hp:12,speed:.32},{hp:5,speed:.69},{hp:44,speed:.23}];
 let phase='start',mode='manual',popup='',sun=0,wave=0,shields=3,stopped=0,best=0;
 let gardenBeds=[],pests=[],shots=[],drops=[],particles=[],cool=[],queue=[],spawnIn,skyIn,waveSize,waitNext;
-let clock=0,banner=0,cheer='',cheerTime=0,splash=0,endDelay=0,botIn,selected=-1,cell=null,keyboard=false;
+let clock=0,banner=0,cheer='',cheerTime=0,splash=0,endDelay=0,botIn,selected=-1,cell=null,keyboard=false,setupT=0;
 let muted=false,audio;
 try{best=Number(localStorage.getItem('garden.best'))||0}catch{}
 function unlock(){
@@ -515,9 +515,9 @@ function sound(name){
 function say(s,t=2.8){cheer=s;cheerTime=t}
 function start(auto=false){
  phase='playing';popup='';mode=auto?'demo':'manual';sun=250;wave=stopped=clock=splash=0;shields=3;
- selected=-1;cell=null;keyboard=false;skyIn=1.3;botIn=.42;
+ selected=-1;cell=null;keyboard=false;skyIn=1.3;botIn=.42;setupT=30;banner=0;
  gardenBeds=[];pests=[];shots=[];drops=[];particles=[];cool=seeds.map(()=>0);
- scenery();buttons();nextWave();say('Plant fast!');
+ queue=[];waitNext=0;waveSize=0;scenery();buttons();say('Plant & collect sun first!',6);
 }
 function nextWave(){
  wave++;const big=wave%3===0;
@@ -651,6 +651,7 @@ function update(dt){
  if(phase==='gameover'&&mode==='demo'&&(endDelay-=dt)<=0)start(true);
  if(phase!=='playing')return;
  clock+=dt;banner-=dt;cheerTime-=dt;splash=max(0,splash-dt);
+ if(setupT>0){setupT=max(0,setupT-dt);if(setupT<=0)nextWave();}
  for(let i=0;i<5;i++)cool[i]=max(0,cool[i]-dt);
  if(queue.length&&(spawnIn-=dt)<=0)spawn();
  if((skyIn-=dt)<=0){
@@ -668,13 +669,13 @@ function update(dt){
   else if(p.score)p.y-=dt*.85;
   else if(!p.ring){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=8*dt}
  }
- if(!pests.length&&!queue.length&&phase==='playing'){
+ if(setupT<=0&&!pests.length&&!queue.length&&phase==='playing'){
   if(!waitNext){say('Nice growing!',2);waitNext=2.35}
   if((waitNext-=dt)<=0)nextWave();
  }
 }
 function state(){
- return {sun,wave,plants:gardenBeds.length,pests:pests.reduce((n,p)=>n+!p.dead,0),stopped,shields,phase:popup?(popup==='pause'?'paused':'help'):phase,mode};
+ return {sun,wave,setupT:ceil(setupT),plants:gardenBeds.length,pests:pests.reduce((n,p)=>n+!p.dead,0),stopped,shields,phase:popup?(popup==='pause'?'paused':'help'):phase,mode};
 }
 function demo(on=true){
  if(on)start(true);
@@ -693,7 +694,7 @@ function add(id,label,x,y,w,h,click){
 function show(name){
  helpFromPause=popup==='pause'&&name==='help';popup=name;buttons();
 }
-function homeScreen(){phase='start';mode='manual';popup='';wave=stopped=sun=0;shields=3;gardenBeds=[];pests=[];scenery();buttons()}
+function homeScreen(){phase='start';mode='manual';popup='';wave=stopped=sun=0;setupT=0;shields=3;gardenBeds=[];pests=[];scenery();buttons()}
 function toggleSound(){muted=!muted;unlock();sound('sun');buttons()}
 function choose(id){
  if(mode==='demo')demo(false);
@@ -836,9 +837,10 @@ function hud(){
  const s=width/332,unit=portrait?1.32:1.25;
  stamp(sunshine,x+4,cy-9,18,18);text(sun,x+43*s+2,cy,unit,'#ffec68','',36*s,2);
  rect(x+66*s,cy-6,1,13,'#70a267');
- text('Wave '+wave,x+119*s,cy-4,unit*.89,cream,'',88*s,1);
- const remaining=queue.length+state().pests,prog=((wave-1)%3+1-remaining/waveSize)/3;
- box(x+76*s,cy+3,86*s,6,2,ink);rect(x+78*s,cy+4,82*s,3,'#577859');rect(x+78*s,cy+4,82*s*prog,3,'#ffcc38');
+ text(setupT>0?'Setup':'Wave '+wave,x+119*s,cy-5,unit*.89,cream,'',88*s,1);
+ const remaining=queue.length+state().pests,prog=setupT>0?0:((wave-1)%3+1-remaining/(waveSize||5))/3;
+ if(setupT>0)text(ceil(setupT)+'s',x+119*s,cy+7,1.7,'#ffe455',ink,86*s,1);
+ else{box(x+76*s,cy+3,86*s,6,2,ink);rect(x+78*s,cy+4,82*s,3,'#577859');rect(x+78*s,cy+4,82*s*prog,3,'#ffcc38');}
  rect(x+164*s,cy-4,1,13,cream);rect(x+164*s,cy-4,7,5,'#f76634');
  text('Pests '+remaining,x+221*s,cy,unit*.91,cream,'',81*s,1);
  rect(x+266*s,cy-6,1,13,'#70a267');
