@@ -31,7 +31,7 @@ const ink='#171235', black='#100e29', cream='#fffad6', yellow='#ffe765';
 let W,H,X,scale, time=0, c=ctx;
 function rng(seed){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}}
 let rand=rng(3285);
-function box(x,y,w,h,color){c.fillStyle=color;c.fillRect(round(x),round(y),round(w),round(h))}
+function box(x,y,w,h,color){if(c.__bf!==color){c.fillStyle=color;c.__bf=color}c.fillRect(round(x),round(y),round(w),round(h))}
 function oval(x,y,w,h,col){
   for(let j=-h;j<=h;j++){const r=round(w*sqrt(1-j*j/(h+.25)**2));box(x-r,y+j,2*r+1,1,col)}
 }
@@ -39,14 +39,30 @@ function line(x,y,a,b,col,n=1){
   const count=max(1,abs(round(a-x)),abs(round(b-y)));
   for(let i=0;i<=count;i++)box(x+(a-x)*i/count,y+(b-y)*i/count,n,n,col);
 }
-function glow(x,y,r,col){const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,col);g.addColorStop(1,col.slice(0,7)+'00');box(x-r,y-r,2*r,2*r,g)}
+const glowCache=new Map();
+function glow(x,y,r,col){
+  let g=glowCache.get(col);
+  if(!g){const el=sheet();el.width=64;el.height=64;const gc=el.getContext('2d'),gr=gc.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,col);gr.addColorStop(1,col.slice(0,7)+'00');gc.fillStyle=gr;gc.fillRect(0,0,64,64);glowCache.set(col,g=el)}
+  c.drawImage(g,round(x-r),round(y-r),round(2*r),round(2*r))
+}
 function star(x,y,r,col){box(x-r,y,2*r+1,1,col);box(x,y-r,1,r*2+1,col);if(r>=3)box(x-1,y-1,3,3,col);if(r>=4)box(x,y,1,1,'white')}
 function ramp(y,h,colors){const g=c.createLinearGradient(0,y,0,y+h);colors.forEach((v,i)=>g.addColorStop(i/(colors.length-1),v));box(0,y,W,h,g)}
-function lotus(x,y,s=1){
-  c.save();c.translate(round(x),round(y));c.scale(s,s);
+const lotusSprCache=new Map();
+function lotusSpr(s){
+  let el=lotusSprCache.get(s);if(el)return el;
+  const padX=10,padY=12,w=24,h=18;
+  el=sheet();el.width=w*s;el.height=h*s;
+  const prev=c,sc=el.getContext('2d');sc.imageSmoothingEnabled=false;c=sc;
+  c.save();c.translate(padX*s,padY*s);c.scale(s,s);
   box(-6,-3,13,4,'#8b2668');box(-8,-5,4,4,'#ea4381');box(5,-5,4,4,'#ea4381');box(-4,-7,9,6,'#ff66a0');
   box(-1,-10,3,8,'#ffb4cf');box(-2,-8,5,6,'#ff97b6');box(-6,-7,2,5,'#ffb7cd');box(5,-7,2,5,'#ffb7cd');
-  box(-8,-5,3,2,'#ff94b0');box(6,-5,3,2,'#ff94b0');box(-4,-3,9,3,'#ff729c');box(-2,-3,5,2,'#fff496');box(0,-9,1,4,'#fff2d6');box(-4,0,9,1,'#d5347d');c.restore();
+  box(-8,-5,3,2,'#ff94b0');box(6,-5,3,2,'#ff94b0');box(-4,-3,9,3,'#ff729c');box(-2,-3,5,2,'#fff496');box(0,-9,1,4,'#fff2d6');box(-4,0,9,1,'#d5347d');
+  c.restore();c=prev;lotusSprCache.set(s,el);return el;
+}
+function lotus(x,y,s=1){
+  const el=lotusSpr(s),sm=c.imageSmoothingEnabled;c.imageSmoothingEnabled=false;
+  c.drawImage(el,round(x)-10*s,round(y)-12*s);
+  c.imageSmoothingEnabled=sm;
 }
 function pad(x,y,r,flower=false){
   const h=round(r*.24);oval(x,y+3,r,h,'#161634');oval(x,y+1,r,h,'#113048');oval(x,y,r,h,'#207276');
@@ -196,72 +212,98 @@ function material(d,a){
   for(const r of d.red)if(abs(delta(a-r))<d.hazard/2)return danger;
   return leaf;
 }
+const polarN=polar.length, seamOfM=new Uint16Array(turn).map((_,i)=>i%120);
+const pI=new Int32Array(polarN),pA=new Uint16Array(polarN),pB=new Uint16Array(polarN),pX=new Int16Array(polarN),pY=new Int16Array(polarN),pR=new Float64Array(polarN),pRim=new Uint8Array(polarN);
+for(let k=0;k<polarN;k++){const p=polar[k];pI[k]=p.i;pA[k]=p.a;pB[k]=p.below;pX[k]=p.x;pY[k]=p.y;pR[k]=p.r;pRim[k]=p.rim?1:0}
 function surface(d,slot,rot){
-  let s=surfaces[slot];
+  let s=d.__surf;
   if(!s){
     const el=sheet();el.width=PW;el.height=PH;
     const gc=el.getContext('2d'),image=gc.createImageData(PW,PH);
-    s=surfaces[slot]={el,gc,image,pix:new Uint32Array(image.data.buffer)};
+    const tt=new Uint8Array(turn);for(let i=0;i<turn;i++)tt[i]=material(d,i/4);
+    const edgeArr=new Uint8Array(turn);for(let i=0;i<turn;i++)edgeArr[i]=tt[(i+turn-3)%turn]!==tt[i]||tt[(i+3)%turn]!==tt[i]?1:0;
+    s=d.__surf={el,gc,image,pix:new Uint32Array(image.data.buffer),tints:tt,edge:edgeArr,angle:-1};
   }
-  let phase=round(wrap(rot)*4)%turn;
-  if(s.disc===d&&s.angle===phase)return s.el;
-  s.disc=d;s.angle=phase;
-  const pix=s.pix;pix.fill(0);
-  for(let i=0;i<turn;i++)tints[i]=material(d,i/4);
-  const green=palettes[d.color],red=palettes[5];
-  for(let k=0;k<polar.length;k++){
-    const p=polar[k],a=(p.a-phase+turn)%turn,t=tints[a];
+  const phase=round(wrap(rot)*4)%turn;
+  if(s.angle===phase)return s.el;
+  s.angle=phase;
+  const pix=s.pix,tt=s.tints,edgeArr=s.edge;pix.fill(0);
+  const green=palettes[d.color],red=palettes[5],wg=wallTable(green),wr=wallTable(red);
+  for(let k=0;k<polarN;k++){
+    let a=pA[k]-phase;if(a<0)a+=turn;const t=tt[a];
     if(!t)continue;
-    const {x,y,r,i}=p, colors=t===danger?red:green;
-    const seam=a%120, edge=tints[(a+turn-3)%turn]!==t||tints[(a+3)%turn]!==t;
+    const x=pX[k],y=pY[k],r=pR[k],i=pI[k],colors=t===danger?red:green;
+    const seam=seamOfM[a],edge=edgeArr[a]!==0;
     const vein=min(seam,120-seam)*r;
     let tone=r<25?6:r<35?7:8;
     if(r>100)tone=r<104?7:r<109?9:10;
-    else if(t===danger){
-      if(r>50&&r<94&&((x-y*2+230)%17)<6)tone=9;
-    }else{
-      if(vein<137&&r>20)tone=6;
-      else if(vein<295&&r>37)tone=9;
-      else if(abs(vein-(r-52)*54)<115&&r>54&&r<89)tone=7;
+    else if(t===danger){if(r>50&&r<94&&((x-y*2+230)%17)<6)tone=9}
+    else{
+      if(vein<137&&r>20)tone=6;else if(vein<295&&r>37)tone=9;else if(abs(vein-(r-52)*54)<115&&r>54&&r<89)tone=7;
       if(r>91&&r<97&&seam>22&&seam<64)tone=9;
       if(r>68&&r<74&&seam>76&&seam<88)tone=9;
       if(y<0&&tone===8)tone=7;
     }
     pix[i]=edge?colors[0]:colors[tone];
-    if(p.rim||!tints[(p.below-phase+turn)%turn]){
+    let below=pB[k]-phase;if(below<0)below+=turn;
+    if(pRim[k]||!tt[below]){
       const side=abs(x)>102?2:abs(x)>76?3:4;
-      const v=!p.rim?2:seam<4||seam>116||edge?1:seam<10?side-1:side;
-      for(let j=1;j<=thick;j++)pix[i+PW*j]=colors[j===1?6:j>12?1:j>9?max(1,v-1):j===3&&v>2?5:v];
+      const v=pRim[k]?(seam<4||seam>116||edge?1:seam<10?side-1:side):2;
+      const wc=(t===danger?wr:wg)[v];for(let j=0,idx=i+PW;j<thick;j++,idx+=PW)pix[idx]=wc[j];
     }
   }
-  // Outline only the silhouette, preserving the transparent wedges.
-  for(let i=PW+1;i<pix.length-PW-1;i++){
+  for(let i=PW+1;i<PW*PH-PW-1;i++){
     if(!pix[i]||pix[i]===outline)continue;
     if(!pix[i-1])pix[i-1]=outline;if(!pix[i+1])pix[i+1]=outline;
     if(!pix[i-PW])pix[i-PW]=outline;if(!pix[i+PW])pix[i+PW]=outline;
   }
   s.gc.putImageData(s.image,0,0);return s.el;
 }
+function wallTable(colors){const out=[];for(let v=1;v<=4;v++){const a=new Uint32Array(thick);for(let j=1;j<=thick;j++)a[j-1]=colors[j===1?6:j>12?1:j>9?max(1,v-1):j===3&&v>2?5:v];out[v]=a}return out}
+const poleCache=new Map();
 function pole(y,h){
-  const bands=['#181336','#322456','#334474','#316383','#369195','#70c0a7','#389c9c','#296c84','#214263','#302156','#15132f'];
-  const widths=[2,3,3,4,3,3,6,6,5,3,2];let x=X-20;
-  for(let i=0;i<bands.length;i++){box(x,y,widths[i],h,bands[i]);x+=widths[i]}
-  box(X-18,y,36,12,'#15173677');box(X-16,y+11,32,4,'#20194655');
-  const k=y+h-24;
-  box(X-21,k,42,7,ink);box(X-20,k,40,4,'#225175');box(X-13,k,23,3,'#48988e');box(X-9,k,7,2,'#84dbaf');
+  let el=poleCache.get(h);
+  if(!el){
+    el=sheet();el.width=46;el.height=h;
+    const prev=c,sc=el.getContext('2d');c=sc;sc.translate(23-X,0);
+    const bands=['#181336','#322456','#334474','#316383','#369195','#70c0a7','#389c9c','#296c84','#214263','#302156','#15132f'];
+    const widths=[2,3,3,4,3,3,6,6,5,3,2];let x=X-20;
+    for(let i=0;i<bands.length;i++){box(x,0,widths[i],h,bands[i]);x+=widths[i]}
+    box(X-18,0,36,12,'#15173677');box(X-16,11,32,4,'#20194655');
+    const k=h-24;
+    box(X-21,k,42,7,ink);box(X-20,k,40,4,'#225175');box(X-13,k,23,3,'#48988e');box(X-9,k,7,2,'#84dbaf');
+    c=prev;poleCache.set(h,el);
+  }
+  c.drawImage(el,round(X)-23,round(y));
 }
 function projected(a,r=1){return [round(X+radius*r*sin(a*rad)),round(depth*r*cos(a*rad))]}
+let splatSprEl=null,flowerSprEl=null;
 function splat(x,y){
-  oval(x,y,15,3,'#c0583b');oval(x,y-1,14,3,'#ff9734');box(x-9,y-3,7,2,'#ffcb49');
-  for(const [a,b] of [[-17,-2],[-12,3],[15,2],[19,-1],[7,-4]])box(x+a,y+b,3,2,'#ff922f');
+  if(!splatSprEl){
+    const padX=20,padY=6,el=sheet();el.width=44;el.height=14;
+    const prev=c,sc=el.getContext('2d');c=sc;sc.translate(padX,padY);
+    oval(0,0,15,3,'#c0583b');oval(0,-1,14,3,'#ff9734');box(-9,-3,7,2,'#ffcb49');
+    for(const [a,b] of [[-17,-2],[-12,3],[15,2],[19,-1],[7,-4]])box(a,b,3,2,'#ff922f');
+    c=prev;splatSprEl=el;
+  }
+  c.drawImage(splatSprEl,round(x)-20,round(y)-6);
+}
+function flowerCluster(x,y){
+  if(!flowerSprEl){
+    const padX=16,padY=14,el=sheet();el.width=32;el.height=20;
+    const prev=c,sc=el.getContext('2d');c=sc;sc.translate(padX,padY);
+    oval(0,0,13,3,'#13695b');oval(-6,-1,7,2,'#82e766');oval(8,-1,6,2,'#c1fa73');
+    lotus(0,-2,1);
+    c=prev;flowerSprEl=el;
+  }
+  c.drawImage(flowerSprEl,round(x)-16,round(y)-14);
 }
 function disc(d,y,slot,rot){
   c.drawImage(surface(d,slot,rot),X-radius-3,y-depth-3);
   for(const a of d.paint){const [x,dy]=projected(a+rot,.77);splat(x,y+dy)}
   for(const a of d.flowers){
     const [x,dy]=projected(a+rot,.76);
-    oval(x,y+dy,13,3,'#13695b');oval(x-6,y+dy-1,7,2,'#82e766');oval(x+8,y+dy-1,6,2,'#c1fa73');
-    lotus(x,y+dy-2,1);
+    flowerCluster(x,y+dy);
   }
   if(d.finish){
     for(let j=-2;j<=2;j++)for(let i=-4;i<4;i++)box(X+i*8,y+j*3,8,3,(i+j)%2?cream:ink);
@@ -594,20 +636,35 @@ const alphabet={
 const widths={};
 for(const ch in alphabet)widths[ch]=ch===' '?3:32-Math.clz32(max(...alphabet[ch]));
 function measure(str){let w=-1;for(const ch of str)w+=widths[ch]+1;return w}
+const labelCache=new Map();
 function label(str,x,y,size,col=cream,border=0,align=0,bold=0){
-  const w=measure(str);x-=size*w*(align+1)/2;y-=size*3.5;
-  function draw(paint,spread,dy){
-    c.fillStyle=paint;let left=x;
-    for(const ch of str){
-      const rows=alphabet[ch],n=widths[ch];
-      for(let j=0;j<rows.length;j++)for(let k=0;k<n;k++)if(rows[j]&(1<<(n-1-k))){
-        const a=round((left+k*size-spread)*3)/3,b=round((y+j*size-spread+dy)*3)/3;
-        c.fillRect(a,b,Math.ceil((size+spread*2+bold)*3)/3,Math.ceil((size+spread*2+bold*.55)*3)/3);
+  const w=measure(str),offX=size*w*(align+1)/2;
+  const key=str+'|'+size+'|'+col+'|'+border+'|'+align+'|'+bold;
+  let el=labelCache.get(key);
+  if(!el){
+    const padX=Math.ceil(size+border*2+bold*2+6),padY=Math.ceil(size+border*2+6);
+    el=sheet();el.width=Math.ceil(w*size+padX*2+size);el.height=Math.ceil(size*12+padY*2);
+    const prev=c,cc=el.getContext('2d');c=cc;
+    const ly=padY;
+    function draw(paint,spread,dy){
+      cc.fillStyle=paint;let left=padX;
+      for(const ch of str){
+        const rows=alphabet[ch],n=widths[ch];
+        for(let j=0;j<rows.length;j++)for(let k=0;k<n;k++)if(rows[j]&(1<<(n-1-k))){
+          const a=round((left+k*size-spread)*3)/3,b=round((ly+j*size-spread+dy)*3)/3;
+          cc.fillRect(a,b,Math.ceil((size+spread*2+bold)*3)/3,Math.ceil((size+spread*2+bold*.55)*3)/3);
+        }
+        left+=(n+1)*size;
       }
-      left+=(n+1)*size;
     }
+    if(border)draw(ink,border,border*.35);draw(col,0,0);
+    c=prev;el.__px=padX;el.__py=padY+size*3.5;
+    labelCache.set(key,el);
+    if(labelCache.size>900)labelCache.delete(labelCache.keys().next().value);
   }
-  if(border)draw(ink,border,border*.35);draw(col,0,0);
+  const sm=c.imageSmoothingEnabled;c.imageSmoothingEnabled=false;
+  c.drawImage(el,round(x-offX-el.__px),round(y-el.__py));
+  c.imageSmoothingEnabled=sm;
 }
 const capitals={
  P:[126,127,99,99,127,126,96,96,96],O:[62,127,99,99,99,99,99,127,62],
@@ -787,18 +844,20 @@ function resize(){
 world.width=W;world.height=H;ui.width=W*2;ui.height=H*2;
 hud.setTransform(2,0,0,2,0,0);ctx.imageSmoothingEnabled=false;landscape();layout();render();
 }
+let hudKey='';
 function render(){
   c=ctx;pond();
   if(phase==='start'&&W>=480){tower();lights()}else{lights();tower()}
-  c=hud;c.clearRect(0,0,W,H);
-  if(phase==='start')titleScreen();else gameplayHUD();
-  if(phase==='paused'||phase==='clear'||phase==='gameover'){
-    const fade=phase==='paused'?1:clamp((phaseAge-.19)*5,0,1);
-    c.globalAlpha=fade;overlay();c.globalAlpha=1;
-    if(phase==='clear')celebration();
-    primary.style.opacity=fade;
-  }else if(primary.style.opacity)primary.style.removeProperty('opacity');
-  commentator();c=ctx;
+  const fade=(phase==='paused'||phase==='clear'||phase==='gameover')?(phase==='paused'?1:clamp((phaseAge-.19)*5,0,1)):-1;
+  const key=[W,H,phase,level,score,best,combo,floorIndex,levelsHeight,mode,banner,bannerCount,round(sin(time*3)*.7),talk>0?comment:'',fade,phase==='clear'?phaseAge:0].join('|');
+  if(key!==hudKey){
+    hudKey=key;c=hud;c.clearRect(0,0,W,H);
+    if(phase==='start')titleScreen();else gameplayHUD();
+    if(fade>=0){c.globalAlpha=fade;overlay();c.globalAlpha=1;if(phase==='clear')celebration()}
+    commentator();
+  }
+  if(fade>=0)primary.style.opacity=fade;else if(primary.style.opacity)primary.style.removeProperty('opacity');
+  c=ctx;
 }
 world.addEventListener('pointerdown',e=>{
   unlock();
@@ -1553,9 +1612,17 @@ window.__MINI_ID__="helix";
   }
 
   var lastStateLog = '';
+  var lastTipsState = null;
   function tick() {
     var p = probe();
     if (!p) return;
+    if (GAME_ID === 'doge') {
+      var dgPlay = !!(p.st === 'play' && window.__game && (window.__game.state === 'play' || window.__game.state === 'ready'));
+      if (dgPlay !== lastTipsState) {
+        lastTipsState = dgPlay;
+        try { if (window.MiniHost && typeof window.MiniHost.onTipsState === 'function') window.MiniHost.onTipsState(dgPlay); } catch (e) {}
+      }
+    }
     var sline = p.st + '|' + p.outcome + '|' + p.raw + '|' + p.level + '|' + p.e1 + '|' + p.demo;
     if (sline !== lastStateLog) {
       lastStateLog = sline;

@@ -7,6 +7,8 @@ public final class MiniWebBridge {
 
     public interface Listener {
         void onRoundResultJson(String json);
+
+        void onTipsState(boolean visible);
     }
 
     private final Listener listener;
@@ -18,5 +20,10 @@ public final class MiniWebBridge {
     @JavascriptInterface
     public void onRoundResult(String json) {
         if (listener != null) listener.onRoundResultJson(json);
+    }
+
+    @JavascriptInterface
+    public void onTipsState(boolean visible) {
+        if (listener != null) listener.onTipsState(visible);
     }
 }

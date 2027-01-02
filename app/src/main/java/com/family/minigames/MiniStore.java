@@ -45,6 +45,14 @@ public final class MiniStore {
                 .apply();
     }
 
+    public boolean tipsOn() {
+        return sp.getBoolean("tips_on", true);
+    }
+
+    public void setTipsOn(boolean on) {
+        sp.edit().putBoolean("tips_on", on).apply();
+    }
+
     public long bestRaw(String game) {
         return sp.getLong("best_raw_" + game, 0L);
     }

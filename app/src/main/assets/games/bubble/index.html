@@ -304,9 +304,12 @@ function ramp(g,y,h,colors){
   let p=g.createLinearGradient(0,y,0,y+h);
   colors.forEach((c,i)=>p.addColorStop(i/(colors.length-1),c));return p;
 }
+const glowSprCache=new Map();
 function glow(g,x,y,r,color){
-  let p=g.createRadialGradient(x,y,0,x,y,r);p.addColorStop(0,color);p.addColorStop(1,'transparent');
-  g.fillStyle=p;g.fillRect(x-r,y-r,r*2,r*2);
+  const R=max(1,round(r)),k=R+'|'+color;
+  let el=glowSprCache.get(k);
+  if(!el){if(glowSprCache.size>200)glowSprCache.clear();el=document.createElement('canvas');el.width=2*R;el.height=2*R;const bc=el.getContext('2d'),p=bc.createRadialGradient(R,R,0,R,R,R);p.addColorStop(0,color);p.addColorStop(1,'transparent');bc.fillStyle=p;bc.fillRect(0,0,2*R,2*R);glowSprCache.set(k,el)}
+  const sm=g.imageSmoothingEnabled;g.imageSmoothingEnabled=true;g.drawImage(el,x-R,y-R,2*R,2*R);g.imageSmoothingEnabled=sm;
 }
 function pixels(g){
   function box(x,y,w,h,c){g.fillStyle=c;g.fillRect(round(x),round(y),round(w),round(h))}
@@ -598,18 +601,26 @@ const glyph={
 for(let k in glyph)glyph[k]=glyph[k].match(/../g).map(s=>parseInt(s,16));
 const charWidth=k=>'ijl!.:’ '.includes(k)?4:6;
 function tw(text){let w=-1;for(let k of String(text))w+=charWidth(k);return w}
+const textSprCache=new Map();
 function text(str,x,y,s,color=cream,shadow=ink,maxWidth=Infinity){
   str=String(str);let width=tw(str);s=min(s,maxWidth/width);
-  ctx.save();ctx.translate(round(x),round(y));ctx.scale(s,s);ctx.translate(-width/2,-3.5);
-  function print(c,dy){
-    ctx.fillStyle=c;let dx=0;
-    for(let k of str){
-      let rows=glyph[k],w=charWidth(k);
-      if(rows)for(let r=0;r<rows.length;r++)for(let b=0;b<5;b++)if(rows[r]&(16>>b))ctx.fillRect(dx+b+(w-6)/2,r+dy,1.055,1.055);
-      dx+=w;
-    }
+  const key=str+'|'+s.toFixed(2)+'|'+color+'|'+(shadow||'')+'|'+width.toFixed(2);
+  let it=textSprCache.get(key);
+  if(!it){
+    const rects=[];
+    function print(c,dy){let dx=0;for(let k of str){let rows=glyph[k],w=charWidth(k);if(rows)for(let r=0;r<rows.length;r++)for(let b=0;b<5;b++)if(rows[r]&(16>>b))rects.push([round(x)+(dx+b+(w-6)/2-width/2)*s,round(y)+(r+dy-3.5)*s,c]);dx+=w}}
+    if(shadow)print(shadow,.82);print(color,0);
+    if(!rects.length)return;
+    let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+    for(const q of rects){minX=min(minX,q[0]);minY=min(minY,q[1]);maxX=max(maxX,q[0]+1.055*s);maxY=max(maxY,q[1]+1.055*s)}
+    const bx=floor(minX),by=floor(minY),w=max(1,Math.ceil(maxX-bx))+2,h=max(1,Math.ceil(maxY-by))+2;
+    const el=document.createElement('canvas');el.width=w;el.height=h;const bc=el.getContext('2d');
+    for(const q of rects){bc.fillStyle=q[2];bc.fillRect(q[0]-bx+1,q[1]-by+1,1.055*s,1.055*s)}
+    it={el,dx:bx-1-(round(x)-width*s/2),dy:by-1-(round(y)-3.5*s)};
+    if(textSprCache.size>400)textSprCache.clear();
+    textSprCache.set(key,it);
   }
-  if(shadow)print(shadow,.82);print(color,0);ctx.restore();
+  const sm=ctx.imageSmoothingEnabled;ctx.imageSmoothingEnabled=false;ctx.drawImage(it.el,round(round(x)-width*s/2)+it.dx,round(round(y)-3.5*s)+it.dy);ctx.imageSmoothingEnabled=sm;
 }
 function plain(str,x,y,size,color=cream,maxWidth=Infinity){
   ctx.font=`bold ${size}px system-ui,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
@@ -1617,9 +1628,17 @@ window.__MINI_ID__="bubble";
   }
 
   var lastStateLog = '';
+  var lastTipsState = null;
   function tick() {
     var p = probe();
     if (!p) return;
+    if (GAME_ID === 'doge') {
+      var dgPlay = !!(p.st === 'play' && window.__game && (window.__game.state === 'play' || window.__game.state === 'ready'));
+      if (dgPlay !== lastTipsState) {
+        lastTipsState = dgPlay;
+        try { if (window.MiniHost && typeof window.MiniHost.onTipsState === 'function') window.MiniHost.onTipsState(dgPlay); } catch (e) {}
+      }
+    }
     var sline = p.st + '|' + p.outcome + '|' + p.raw + '|' + p.level + '|' + p.e1 + '|' + p.demo;
     if (sline !== lastStateLog) {
       lastStateLog = sline;

@@ -9,10 +9,10 @@
 [![Platform](https://img.shields.io/badge/Platform-Android%20TV%20%7C%20Android%207.0%2B-brightgreen)](https://github.com/sunff2050/tv-minigames-33)
 [![Resolution](https://img.shields.io/badge/Screen-1920%C3%971080%20FullHD-blue)](https://github.com/sunff2050/tv-minigames-33)
 [![Games](https://img.shields.io/badge/Games-33%20Offline-orange)](https://github.com/sunff2050/tv-minigames-33)
-[![Version](https://img.shields.io/badge/Version-v1.3.0%20(vc7)-purple)](https://github.com/sunff2050/tv-minigames-33/releases/latest)
+[![Version](https://img.shields.io/badge/Version-v1.3.3%20(vc10)-purple)](https://github.com/sunff2050/tv-minigames-33/releases/latest)
 [![License](https://img.shields.io/badge/Wrapper%20License-MIT-yellow)](LICENSE)
 
-**[📥 One-click download of the official signed APK (v1.3.0)](https://github.com/sunff2050/tv-minigames-33/releases/download/v1.3.0/tv-minigames-33-v1.3.0.apk)** · **[📦 All Releases](https://github.com/sunff2050/tv-minigames-33/releases)**
+**[📥 One-click download of the official signed APK (v1.3.3)](https://github.com/sunff2050/tv-minigames-33/releases/download/v1.3.3/tv-minigames-33-v1.3.3.apk)** · **[📦 All Releases](https://github.com/sunff2050/tv-minigames-33/releases)**
 
 </div>
 
@@ -234,7 +234,7 @@ Volume up/down and mute are passed straight through to the system and are never 
 
 ### Install the signed APK directly (fastest)
 
-1. Download **[tv-minigames-33-v1.3.0.apk](https://github.com/sunff2050/tv-minigames-33/releases/download/v1.3.0/tv-minigames-33-v1.3.0.apk)** (the latest build is always on the [Releases page](https://github.com/sunff2050/tv-minigames-33/releases)).
+1. Download **[tv-minigames-33-v1.3.3.apk](https://github.com/sunff2050/tv-minigames-33/releases/download/v1.3.3/tv-minigames-33-v1.3.3.apk)** (the latest build is always on the [Releases page](https://github.com/sunff2050/tv-minigames-33/releases)).
 2. Verify the package:
    - File size: **4,335,055 bytes (about 4.33 MB)**
    - MD5: `f241d76e484081fc4034c9960f228c45`
@@ -243,12 +243,12 @@ Volume up/down and mute are passed straight through to the system and are never 
    - **ADB install** (recommended for developers):
      ```bash
      adb connect <tv-box-IP>:5555
-     adb install -r tv-minigames-33-v1.3.0.apk
+     adb install -r tv-minigames-33-v1.3.3.apk
      ```
    - If some TV launchers do not show an icon for the newly installed app, start it straight from the shell:
      `adb shell am start -n com.family.minigames/.MainActivity`
 
-**App info**: package `com.family.minigames` · version `1.3.0 (versionCode 7)` · minSdk 24 (Android 7.0) · targetSdk 34 (Android 14) · pure Java with no third-party native dependencies.
+**App info**: package `com.family.minigames` · version `1.3.3 (versionCode 10)` · minSdk 24 (Android 7.0) · targetSdk 34 (Android 14) · pure Java with no third-party native dependencies.
 
 ---
 

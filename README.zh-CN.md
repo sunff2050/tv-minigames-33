@@ -9,10 +9,10 @@
 [![Platform](https://img.shields.io/badge/Platform-Android%20TV%20%7C%20Android%207.0%2B-brightgreen)](https://github.com/sunff2050/tv-minigames-33)
 [![Resolution](https://img.shields.io/badge/Screen-1920%C3%971080%20FullHD-blue)](https://github.com/sunff2050/tv-minigames-33)
 [![Games](https://img.shields.io/badge/Games-33%20Offline-orange)](https://github.com/sunff2050/tv-minigames-33)
-[![Version](https://img.shields.io/badge/Version-v1.3.0%20(vc7)-purple)](https://github.com/sunff2050/tv-minigames-33/releases/latest)
+[![Version](https://img.shields.io/badge/Version-v1.3.3%20(vc10)-purple)](https://github.com/sunff2050/tv-minigames-33/releases/latest)
 [![License](https://img.shields.io/badge/Wrapper%20License-MIT-yellow)](LICENSE)
 
-**[📥 一键下载官方签名 APK（v1.3.0）](https://github.com/sunff2050/tv-minigames-33/releases/download/v1.3.0/tv-minigames-33-v1.3.0.apk)** · **[📦 全部 Releases](https://github.com/sunff2050/tv-minigames-33/releases)**
+**[📥 一键下载官方签名 APK（v1.3.3）](https://github.com/sunff2050/tv-minigames-33/releases/download/v1.3.3/tv-minigames-33-v1.3.3.apk)** · **[📦 全部 Releases](https://github.com/sunff2050/tv-minigames-33/releases)**
 
 </div>
 
@@ -234,7 +234,7 @@
 
 ### 直接安装签名 APK（最快）
 
-1. 点击下载 **[tv-minigames-33-v1.3.0.apk](https://github.com/sunff2050/tv-minigames-33/releases/download/v1.3.0/tv-minigames-33-v1.3.0.apk)**（也可在 [Releases 页面](https://github.com/sunff2050/tv-minigames-33/releases) 获取最新版）。
+1. 点击下载 **[tv-minigames-33-v1.3.3.apk](https://github.com/sunff2050/tv-minigames-33/releases/download/v1.3.3/tv-minigames-33-v1.3.3.apk)**（也可在 [Releases 页面](https://github.com/sunff2050/tv-minigames-33/releases) 获取最新版）。
 2. 校验包完整性：
    - 文件大小：**4,335,055 字节（约 4.33 MB）**
    - MD5：`f241d76e484081fc4034c9960f228c45`
@@ -243,12 +243,12 @@
    - **ADB 安装**（开发者推荐）：
      ```bash
      adb connect <电视盒子IP>:5555
-     adb install -r tv-minigames-33-v1.3.0.apk
+     adb install -r tv-minigames-33-v1.3.3.apk
      ```
    - 若部分电视桌面不显示新装应用图标，可用命令直接拉起：
      `adb shell am start -n com.family.minigames/.MainActivity`
 
-**应用信息**：包名 `com.family.minigames` · 版本 `1.3.0 (versionCode 7)` · minSdk 24（Android 7.0）· targetSdk 34（Android 14）· 纯 Java 无第三方原生依赖。
+**应用信息**：包名 `com.family.minigames` · 版本 `1.3.3 (versionCode 10)` · minSdk 24（Android 7.0）· targetSdk 34（Android 14）· 纯 Java 无第三方原生依赖。
 
 ---
 

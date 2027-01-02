@@ -77,7 +77,7 @@ for(const [key,hex] of Object.entries(letters)){
   glyphs[key]={rows,l,w:key===' '?3:r-l+1};
 }
 function textWidth(s){let w=-1;for(const k of s)w+=glyphs[k].w+1;return w}
-function text(s,x,y,p,color=pale,bold=.15,shadow=ink){
+function textRaw(s,x,y,p,color=pale,bold=.15,shadow=ink){
   const x0=x-textWidth(s)*p/2,y0=y-3.5*p;
   function layer(c,dy){
     let u=x0;for(const k of s){const {rows,l,w}=glyphs[k];
@@ -86,6 +86,19 @@ function text(s,x,y,p,color=pale,bold=.15,shadow=ink){
     }
   }
   if(shadow)layer(shadow,p*1.15);layer(color,0);
+}
+const __txtC=new Map();
+function text(s,x,y,p,color=pale,bold=.15,shadow=ink){
+ const m=C.getTransform(),key=s+'|'+p+'|'+color+'|'+bold+'|'+shadow+'|'+Math.round(m.a*100)+'|'+Math.round(m.b*100)+'|'+Math.round(m.c*100)+'|'+Math.round(m.d*100)+'|'+Math.round(x*8)+'|'+Math.round(y*8);
+ let it=__txtC.get(key);
+ if(!it){const tw=textWidth(s)*p,pad=Math.ceil(p*3+4),lx=x-tw/2-pad,ly=y-3.5*p-pad,w=tw+p*3+pad*2,h=9*p+pad*2;
+  const xs=[m.a*lx+m.c*ly+m.e,m.a*(lx+w)+m.c*ly+m.e,m.a*lx+m.c*(ly+h)+m.e,m.a*(lx+w)+m.c*(ly+h)+m.e],ys=[m.b*lx+m.d*ly+m.f,m.b*(lx+w)+m.d*ly+m.f,m.b*lx+m.d*(ly+h)+m.f,m.b*(lx+w)+m.d*(ly+h)+m.f];
+  const dx0=Math.floor(Math.min(...xs))-2,dy0=Math.floor(Math.min(...ys))-2,dx1=Math.ceil(Math.max(...xs))+2,dy1=Math.ceil(Math.max(...ys))+2;
+  const cv=document.createElement('canvas');cv.width=Math.max(1,dx1-dx0);cv.height=Math.max(1,dy1-dy0);const bc=cv.getContext('2d');bc.setTransform(m.a,m.b,m.c,m.d,m.e-dx0,m.f-dy0);
+  const prev=C;C=bc;try{textRaw(s,x,y,p,color,bold,shadow)}finally{C=prev}
+  it={cv,dx:dx0,dy:dy0};if(__txtC.size>240)__txtC.clear();__txtC.set(key,it);
+ }
+ C.save();C.setTransform(1,0,0,1,0,0);C.imageSmoothingEnabled=false;C.shadowBlur=0;C.drawImage(it.cv,it.dx,it.dy);C.restore();
 }
 const blocks={
  P:['11111110','11111111','11000011','11000011','11111111','11111110','11000000','11000000','11000000'],
@@ -1429,9 +1442,17 @@ window.__MINI_ID__="fishing";
   }
 
   var lastStateLog = '';
+  var lastTipsState = null;
   function tick() {
     var p = probe();
     if (!p) return;
+    if (GAME_ID === 'doge') {
+      var dgPlay = !!(p.st === 'play' && window.__game && (window.__game.state === 'play' || window.__game.state === 'ready'));
+      if (dgPlay !== lastTipsState) {
+        lastTipsState = dgPlay;
+        try { if (window.MiniHost && typeof window.MiniHost.onTipsState === 'function') window.MiniHost.onTipsState(dgPlay); } catch (e) {}
+      }
+    }
     var sline = p.st + '|' + p.outcome + '|' + p.raw + '|' + p.level + '|' + p.e1 + '|' + p.demo;
     if (sline !== lastStateLog) {
       lastStateLog = sline;

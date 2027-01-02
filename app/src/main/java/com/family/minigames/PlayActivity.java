@@ -40,6 +40,8 @@ public final class PlayActivity extends Activity {
     private FrameLayout root;
     private WebView web;
     private SidePanelView sidePanel;
+    private LandscapeTipsView landscapeTips;
+    private boolean tipsGameActive = true;
     private MenuOverlay menuOverlay;
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -99,6 +101,17 @@ public final class PlayActivity extends Activity {
                     }
                 });
             }
+
+            @Override
+            public void onTipsState(final boolean visible) {
+                mainHandler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        tipsGameActive = visible;
+                        applyTipsVisibility();
+                    }
+                });
+            }
         }), "MiniHost");
 
         FrameLayout.LayoutParams wlp = new FrameLayout.LayoutParams(
@@ -106,6 +119,15 @@ public final class PlayActivity extends Activity {
                         : FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT, Gravity.CENTER);
         root.addView(web, wlp);
+
+        LandscapeTipsLayout.Spec[] tipSpecs = item.portrait ? null : LandscapeTipsLayout.forGame(item.id);
+        if (tipSpecs != null) {
+            landscapeTips = new LandscapeTipsView(this, item, tipSpecs);
+            tipsGameActive = !"doge".equals(item.id);
+            applyTipsVisibility();
+            root.addView(landscapeTips, new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        }
 
         menuOverlay = new MenuOverlay(this);
         menuOverlay.setVisibility(View.GONE);
@@ -228,6 +250,12 @@ public final class PlayActivity extends Activity {
             closeMenuResume();
         } else {
             openMenu();
+        }
+    }
+
+    private void applyTipsVisibility() {
+        if (landscapeTips != null) {
+            landscapeTips.setVisibility(store.tipsOn() && tipsGameActive ? View.VISIBLE : View.GONE);
         }
     }
 
@@ -440,6 +468,7 @@ public final class PlayActivity extends Activity {
     private final class MenuOverlay extends View {
 
         private static final String[] ITEMS = {"继续游戏", "重新开始", "返回大厅"};
+        private static final String[] LAND_ITEMS = {"继续游戏", "重新开始", "返回大厅", ""};
         private boolean opened;
         private boolean exiting;
         private int selected = 0;
@@ -480,23 +509,32 @@ public final class PlayActivity extends Activity {
             if (opened) invalidate();
         }
 
+        private String[] items() {
+            if (!item.portrait) {
+                LAND_ITEMS[3] = "局内操作说明：" + (store.tipsOn() ? "显示中（点按隐藏）" : "已隐藏（点按显示）");
+                return LAND_ITEMS;
+            }
+            return ITEMS;
+        }
+
         void action(int action) {
             if (exiting) return;
+            int count = items().length;
             switch (action) {
                 case PadKeys.UP:
-                    selected = (selected + ITEMS.length - 1) % ITEMS.length;
+                    selected = (selected + count - 1) % count;
                     invalidate();
                     break;
                 case PadKeys.DOWN:
-                    selected = (selected + 1) % ITEMS.length;
+                    selected = (selected + 1) % count;
                     invalidate();
                     break;
                 case PadKeys.LEFT:
-                    selected = (selected + ITEMS.length - 1) % ITEMS.length;
+                    selected = (selected + count - 1) % count;
                     invalidate();
                     break;
                 case PadKeys.RIGHT:
-                    selected = (selected + 1) % ITEMS.length;
+                    selected = (selected + 1) % count;
                     invalidate();
                     break;
                 case PadKeys.BACK:
@@ -507,7 +545,13 @@ public final class PlayActivity extends Activity {
                 case PadKeys.OK:
                     if (selected == 0) closeMenuResume();
                     else if (selected == 1) restartGame();
-                    else exitToHall();
+                    else if (selected == 2) exitToHall();
+                    else {
+                        boolean on = !store.tipsOn();
+                        store.setTipsOn(on);
+                        applyTipsVisibility();
+                        invalidate();
+                    }
                     break;
                 default:
                     break;
@@ -550,12 +594,14 @@ public final class PlayActivity extends Activity {
                             + "  ·  方向键选择 · A/SELECT 确认 · B/START 继续",
                     cx + cw / 2f, cy + 120f, 23f, 0xFFB9B3D6, false, Paint.Align.CENTER);
 
-            for (int i = 0; i < ITEMS.length; i++) {
-                float y = cy + 154f + i * 92f;
+            String[] menuItems = items();
+            boolean compact = menuItems.length > ITEMS.length;
+            for (int i = 0; i < menuItems.length; i++) {
+                float y = compact ? cy + 134f + i * 76f : cy + 154f + i * 92f;
                 boolean sel = i == selected;
                 p.setStyle(Paint.Style.FILL);
                 p.setColor(sel ? 0xFF353063 : 0xFF1A1536);
-                tmp.set(cx + 120f, y, cx + cw - 120f, y + 76f);
+                tmp.set(cx + 120f, y, cx + cw - 120f, y + (compact ? 62f : 76f));
                 c.drawRoundRect(tmp, 20f, 20f, p);
                 if (sel) {
                     p.setStyle(Paint.Style.STROKE);
@@ -563,7 +609,7 @@ public final class PlayActivity extends Activity {
                     p.setColor(0xFFA8E663);
                     c.drawRoundRect(tmp, 20f, 20f, p);
                 }
-                txt(c, ITEMS[i], cx + cw / 2f, y + 50f, 32f,
+                txt(c, menuItems[i], cx + cw / 2f, y + (compact ? 41f : 50f), compact ? 28f : 32f,
                         sel ? 0xFFA8E663 : 0xFFF5F2FF, true, Paint.Align.CENTER);
             }
 

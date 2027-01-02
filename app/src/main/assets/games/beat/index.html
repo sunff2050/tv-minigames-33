@@ -168,11 +168,12 @@ document.querySelectorAll('[data-icon]').forEach(el=>icon(el,el.dataset.icon));
 // Pixel painting primitives, shared by the scenery, title and stage.
 function box(c,x,y,w,h,color){c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))}
 function oval(c,x,y,rx,ry,color){
- c.fillStyle=color;
+ c.fillStyle=color;c.beginPath();
  for(let j=-ry;j<=ry;j++){
   const a=Math.round(rx*Math.sqrt(1-(j/(ry+.35))**2));
-  c.fillRect(Math.round(x)-a,Math.round(y)+j,2*a+1,1);
+  c.rect(Math.round(x)-a,Math.round(y)+j,2*a+1,1);
  }
+ c.fill();
 }
 function cut(c,x,y,w,h,k,color){
  box(c,x+k,y,w-2*k,h,color);box(c,x,y+k,w,h-2*k,color);
@@ -739,20 +740,30 @@ function print(text,x,y,scale,col,outline=0){
  if(outline){ctx.strokeStyle=ink;ctx.lineWidth=outline;ctx.stroke(p)}
  ctx.fillStyle=col;ctx.fill(p);
 }
-function gem(lane,y){
- const x=laneX(lane,y),w=Math.round(laneWidth(y)*.77),left=x-w/2,col=colors[lane];
- const h=Math.round(14+y*.025);
- const trail=gradient(ctx,y-74,74,[[0,col+'00'],[1,col+'5e']]);
- box(ctx,left+4,y-74,w-8,74,trail);
- for(const side of [-1,1])box(ctx,x+(w/2-7)*side,y-62,2,62,trail);
- ctx.shadowColor=col;ctx.shadowBlur=15;
- cut(ctx,left,y-h/2,w,h,3,col);ctx.shadowBlur=0;
- cut(ctx,left+2,y-h/2+2,w-4,h-4,2,'#ffffffcc');
- cut(ctx,left+4,y-h/2+4,w-8,h-7,1,col);
- box(ctx,left+5,y+1,w-10,h*.24,'#330b592e');
- box(ctx,left+7,y-h/2+2,w*.53,2,'#ffffff');
- box(ctx,left+4,y+h/2-3,w-8,3,'#15003569');
+function gemDraw(g,x,y,w,h,col){
+ const left=x-w/2,trail=gradient(g,y-74,74,[[0,col+'00'],[1,col+'5e']]);
+ box(g,left+4,y-74,w-8,74,trail);
+ for(const side of [-1,1])box(g,x+(w/2-7)*side,y-62,2,62,trail);
+ g.shadowColor=col;g.shadowBlur=15;
+ cut(g,left,y-h/2,w,h,3,col);g.shadowBlur=0;
+ cut(g,left+2,y-h/2+2,w-4,h-4,2,'#ffffffcc');
+ cut(g,left+4,y-h/2+4,w-8,h-7,1,col);
+ box(g,left+5,y+1,w-10,h*.24,'#330b592e');
+ box(g,left+7,y-h/2+2,w*.53,2,'#ffffff');
+ box(g,left+4,y+h/2-3,w-8,3,'#15003569');
 }
+const __gemC=new Map();
+function gem(lane,y){
+ const x=laneX(lane,y),w=Math.max(8,Math.round(laneWidth(y)*.77/4)*4),col=colors[lane],h=Math.max(4,Math.round((14+y*.025)/4)*4),ax=Math.round(x),ay=Math.round(y),m=ctx.getTransform();
+ const kx=Math.round(m.a*10)/10||1,ky=Math.round(m.d*10)/10||1,key=lane+'|'+w+'|'+h+'|'+kx+'|'+ky;
+ let it=__gemC.get(key);
+ if(!it){const L0=48,Y0=132,cv=document.createElement('canvas');cv.width=Math.ceil((w+80)*kx);cv.height=Math.ceil(205*ky);const bc=cv.getContext('2d');
+  bc.setTransform(kx,0,0,ky,0,0);gemDraw(bc,L0+w/2,Y0,w,h,col);
+  it={cv,ox:Math.round(L0*kx),oy:Math.round(Y0*ky)};if(__gemC.size>=240)__gemC.delete(__gemC.keys().next().value);__gemC.set(key,it)}else{__gemC.delete(key);__gemC.set(key,it)}
+ const dx=Math.round(m.a*ax+m.c*ay+m.e)-it.ox,dy=Math.round(m.b*ax+m.d*ay+m.f)-it.oy;
+ ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.imageSmoothingEnabled=false;ctx.shadowBlur=0;ctx.drawImage(it.cv,dx,dy);ctx.restore();
+}
+const __recG=new Map();
 function receptors(time){
  line(ctx,14,hitY,568,hitY,'#cd83ff5e',13);
  for(let i=0;i<4;i++){
@@ -761,12 +772,12 @@ function receptors(time){
   ctx.shadowColor=col;ctx.shadowBlur=light*18+5;
   cut(ctx,-63,-27,126,56,5,col);ctx.shadowBlur=0;
   cut(ctx,-61,-25,122,52,4,ink);
-  cut(ctx,-59,-23,118,48,3,gradient(ctx,-23,48,[[0,col+'55'],[.62,col+'18'],[1,col+'43']]));
+  const gk='g'+col;let grd=__recG.get(gk);if(!grd){grd=gradient(ctx,-23,48,[[0,col+'55'],[.62,col+'18'],[1,col+'43']]);__recG.set(gk,grd)}cut(ctx,-59,-23,118,48,3,grd);
   if(light){ctx.globalAlpha=light;cut(ctx,-61,-25,122,52,4,col);ctx.globalAlpha=1}
   box(ctx,-56,-23,112,2,'#ffffff52');box(ctx,-57,22,114,3,col+'8f');
   print(keyCodes[i],0,-14,4,light>.4?ink:col);
   ctx.restore();
-  const beam=gradient(ctx,hitY-110,110,[[0,col+'00'],[1,col+(light>.15?'d0':'33')]]);
+  const bk=col+'|'+(light>.15?1:0);let beam=__recG.get(bk);if(!beam){beam=gradient(ctx,hitY-110,110,[[0,col+'00'],[1,col+(light>.15?'d0':'33')]]);__recG.set(bk,beam)}
   box(ctx,x-65,hitY-110,130,110,beam);
   ctx.shadowColor=col;ctx.shadowBlur=11;
   line(ctx,x-68,hitY,x+68,hitY,col,7);ctx.shadowBlur=0;
@@ -1529,9 +1540,17 @@ window.__MINI_ID__="beat";
   }
 
   var lastStateLog = '';
+  var lastTipsState = null;
   function tick() {
     var p = probe();
     if (!p) return;
+    if (GAME_ID === 'doge') {
+      var dgPlay = !!(p.st === 'play' && window.__game && (window.__game.state === 'play' || window.__game.state === 'ready'));
+      if (dgPlay !== lastTipsState) {
+        lastTipsState = dgPlay;
+        try { if (window.MiniHost && typeof window.MiniHost.onTipsState === 'function') window.MiniHost.onTipsState(dgPlay); } catch (e) {}
+      }
+    }
     var sline = p.st + '|' + p.outcome + '|' + p.raw + '|' + p.level + '|' + p.e1 + '|' + p.demo;
     if (sline !== lastStateLog) {
       lastStateLog = sline;

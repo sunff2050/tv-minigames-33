@@ -608,57 +608,56 @@ function blend(a,b,t){
   const s=256-t;
   return 0xff000000|(((Math.imul(a&0xff00ff,s)+Math.imul(b&0xff00ff,t))>>>8)&0xff00ff)|((((a&0xff00)*s+(b&0xff00)*t)>>>8)&0xff00);
 }
+function racerWall(u,w,h,horizon,focal,X,Z,sx,sz,camH,near,mist){
+  const side=(u-w*.5)/focal,dx=sx+sz*side||.000001,dz=sz-sx*side||.000001;
+  const rx=1/abs(dx),rz=1/abs(dz),tx=CELL*rx,tz=CELL*rz;
+  const xx=X*Math.sign(dx),zz=Z*Math.sign(dz);
+  let ax=(EDGE-mod(xx,CELL))*rx,az=(EDGE-mod(zz,CELL))*rz;
+  const wx=SPAN*rx,wz=SPAN*rz;
+  if(ax+wx<=near)ax+=tx;if(az+wz<=near)az+=tz;
+  if(ax<=0&&az<=0){if(ax+wx<az+wz)ax+=tx;else az+=tz}
+  while(max(ax,az)<FAR){
+   if(ax+wx<az)ax+=tx;else if(az+wz<ax)az+=tz;else break;
+  }
+  const d=max(ax,az);depth[u]=d;
+  if(d>=FAR)return;
+  const px=X+dx*d,pz=Z+dz*d,onX=ax>az;
+  const t=(mod(onX?pz:px,CELL)-EDGE)*3/SPAN;
+  const id=(floor(px/CELL)*31+floor(pz/CELL)*23+floor(t)*5+(onX?4:1))&7;
+  const uTex=(t*256)&255,col=(onX?dx>0:dz<0)?255-uTex:uTex,surface=walls[id],scale=focal/d;
+  const bottom=horizon+camH*scale,top=max(0,floor(bottom-ROOF[id]*scale)),fog=min(249,floor(d*1.24));
+  const pitch=9.6/scale,end=min(h,bottom);
+  for(let v=top;v<end;v++){
+   const j=511-(((bottom-v)*pitch)|0);
+   pixels[v*w+u]=blend(surface[(j<<8)+col],mist,fog);
+  }
+  if(top>0)pixels[top*w+u]=blend(surface[(451<<8)+col],mist,fog);
+}
+function racerRow(y,w,horizon,focal,X,Z,sx,sz,camH,mist){
+  const d=focal*camH/(y-horizon);if(d>FAR)return;
+  const size=d/focal,fx=sz*size*TEX/CELL,fz=-sx*size*TEX/CELL;
+  let x=(X+sx*d)*TEX/CELL-fx*w*.5,z=(Z+sz*d)*TEX/CELL-fz*w*.5;
+  const fog=floor(d*1.23),ripple=round(3*sin(y*4.7)+2*sin(y*1.87));
+  for(let i=0;i<w;i++,x+=fx,z+=fz){
+   const wall=depth[i];if(d>=wall)continue;
+   const index=roadIndex(x,z),grain=roadPixels[index],wet=puddles[index];
+   let paint=blend(grain,mist,fog);
+   const jitter=((grain&7)-3+ripple)*(320-wet)>>8;
+   if(wall<FAR){
+    const edge=focal*camH/wall;
+    const v=round(horizon+edge-(y-horizon-edge)*(.58+wet*.0014))+jitter;
+    const reflection=pixels[clamp(v,0,y-1)*w+clamp(i+(jitter>>1),0,w-1)];
+    if(reflection)paint=blend(paint,reflection,clamp(127+floor(wet*.32)-(wall-d|0)+jitter*4,0,214));
+   }else paint=blend(paint,0xffea6535,32+(wet>>2)+jitter*3);
+   if(wet>100)paint=blend(paint,0xfffbbe66,wet<124?44:12);
+   pixels[y*w+i]=paint;
+  }
+}
 function streets(w,h,horizon,focal,X,Z,sx,sz,camH,near){
   const mist=0xff933e53|0;
   pixels.fill(0,0,w*horizon);pixels.fill(mist,w*horizon);
-  for(let u=0;u<w;u++){
-    const side=(u-w*.5)/focal,dx=sx+sz*side||.000001,dz=sz-sx*side||.000001;
-    const rx=1/abs(dx),rz=1/abs(dz),tx=CELL*rx,tz=CELL*rz;
-    const xx=X*Math.sign(dx),zz=Z*Math.sign(dz);
-    let ax=(EDGE-mod(xx,CELL))*rx,az=(EDGE-mod(zz,CELL))*rz;
-    const wx=SPAN*rx,wz=SPAN*rz;
-    if(ax+wx<=near)ax+=tx;if(az+wz<=near)az+=tz;
-    // Skip the block containing the camera, not a facade alongside the kart.
-    if(ax<=0&&az<=0){if(ax+wx<az+wz)ax+=tx;else az+=tz}
-    while(max(ax,az)<FAR){
-      if(ax+wx<az)ax+=tx;else if(az+wz<ax)az+=tz;else break;
-    }
-    const d=max(ax,az);depth[u]=d;
-    if(d>=FAR)continue;
-    const px=X+dx*d,pz=Z+dz*d,onX=ax>az;
-    const t=(mod(onX?pz:px,CELL)-EDGE)*3/SPAN;
-    const id=(floor(px/CELL)*31+floor(pz/CELL)*23+floor(t)*5+(onX?4:1))&7;
-    // On two opposing faces the world coordinate increases toward screen left.
-    const uTex=(t*256)&255,col=(onX?dx>0:dz<0)?255-uTex:uTex,surface=walls[id],scale=focal/d;
-    const bottom=horizon+camH*scale,top=max(0,floor(bottom-ROOF[id]*scale)),fog=min(249,floor(d*1.24));
-    const pitch=9.6/scale,end=min(h,bottom);
-    for(let v=top;v<end;v++){
-      const j=511-(((bottom-v)*pitch)|0);
-      pixels[v*w+u]=blend(surface[(j<<8)+col],mist,fog);
-    }
-    if(top>0)pixels[top*w+u]=blend(surface[(451<<8)+col],mist,fog);
-  }
-  // Compress the reflected skyline into broken vertical ribbons on rough asphalt.
-  for(let y=horizon+1;y<h;y++){
-    const d=focal*camH/(y-horizon);if(d>FAR)continue;
-    const size=d/focal,fx=sz*size*TEX/CELL,fz=-sx*size*TEX/CELL;
-    let x=(X+sx*d)*TEX/CELL-fx*w*.5,z=(Z+sz*d)*TEX/CELL-fz*w*.5;
-    const fog=floor(d*1.23),ripple=round(3*sin(y*4.7)+2*sin(y*1.87));
-    for(let i=0;i<w;i++,x+=fx,z+=fz){
-      const wall=depth[i];if(d>=wall)continue;
-      const index=roadIndex(x,z),grain=roadPixels[index],wet=puddles[index];
-      let paint=blend(grain,mist,fog);
-      const jitter=((grain&7)-3+ripple)*(320-wet)>>8;
-      if(wall<FAR){
-        const edge=focal*camH/wall;
-        const v=round(horizon+edge-(y-horizon-edge)*(.58+wet*.0014))+jitter;
-        const reflection=pixels[clamp(v,0,y-1)*w+clamp(i+(jitter>>1),0,w-1)];
-        if(reflection)paint=blend(paint,reflection,clamp(127+floor(wet*.32)-(wall-d|0)+jitter*4,0,214));
-      }else paint=blend(paint,0xffea6535,32+(wet>>2)+jitter*3);
-      if(wet>100)paint=blend(paint,0xfffbbe66,wet<124?44:12);
-      pixels[y*w+i]=paint;
-    }
-  }
+  for(let u=0;u<w;u++)racerWall(u,w,h,horizon,focal,X,Z,sx,sz,camH,near,mist);
+  for(let y=horizon+1;y<h;y++)racerRow(y,w,horizon,focal,X,Z,sx,sz,camH,mist);
   view.getContext('2d').putImageData(frame,0,0);
 }
 
@@ -1832,9 +1831,17 @@ window.__MINI_ID__="racer";
   }
 
   var lastStateLog = '';
+  var lastTipsState = null;
   function tick() {
     var p = probe();
     if (!p) return;
+    if (GAME_ID === 'doge') {
+      var dgPlay = !!(p.st === 'play' && window.__game && (window.__game.state === 'play' || window.__game.state === 'ready'));
+      if (dgPlay !== lastTipsState) {
+        lastTipsState = dgPlay;
+        try { if (window.MiniHost && typeof window.MiniHost.onTipsState === 'function') window.MiniHost.onTipsState(dgPlay); } catch (e) {}
+      }
+    }
     var sline = p.st + '|' + p.outcome + '|' + p.raw + '|' + p.level + '|' + p.e1 + '|' + p.demo;
     if (sline !== lastStateLog) {
       lastStateLog = sline;

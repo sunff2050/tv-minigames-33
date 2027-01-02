@@ -33,7 +33,13 @@ function band(c,x,y,w,h,cut,col){
 function oval(c,x,y,w,h,col){
   for(let i=-h;i<=h;i++){const a=round(w*sqrt(1-i*i/(h+.45)**2));rect(c,x-a,y+i,2*a+1,1,col)}
 }
-function glow(c,x,y,r,col){const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,col);g.addColorStop(1,col.slice(0,7)+'00');rect(c,x-r,y-r,2*r,2*r,g)}
+const glowSprCache=new Map();
+function glow(c,x,y,r,col){
+  const R=max(1,round(r)),k=R+'|'+col;
+  let el=glowSprCache.get(k);
+  if(!el){if(glowSprCache.size>256)glowSprCache.clear();el=document.createElement('canvas');el.width=2*R;el.height=2*R;const g=el.getContext('2d'),gr=g.createRadialGradient(R,R,0,R,R,R);gr.addColorStop(0,col);gr.addColorStop(1,col.slice(0,7)+'00');g.fillStyle=gr;g.fillRect(0,0,2*R,2*R);glowSprCache.set(k,el)}
+  const sm=c.imageSmoothingEnabled;c.imageSmoothingEnabled=true;c.drawImage(el,round(x-r),round(y-r),2*R,2*R);c.imageSmoothingEnabled=sm;
+}
 function star(c,x,y,r,col){rect(c,x-r,y,2*r+1,1,col);rect(c,x,y-r,1,2*r+1,col);if(r>2)rect(c,x-1,y-1,3,3,col)}
 function blit(c,pic,x,y,w=pic.width,h=pic.height){c.drawImage(pic,round(x-w/2),round(y-h/2),round(w),round(h))}
 // Five-column alphabet. Each pair of hex digits is one column, low pixel first.
@@ -46,16 +52,26 @@ const alphabet={
 const glyphs={};
 for(const [key,data] of Object.entries(alphabet))glyphs[key]=data.match(/../g).map(s=>parseInt(s,16));
 function measure(s,b=0){let w=-1;for(const ch of s)w+=glyphs[ch].length+1+b;return w}
+const letterSprCache=new Map();
 function letters(c,s,x,y,unit,col=milk,b=0,shadow=0,limit=Infinity){
   s=String(s);const width=measure(s,b);unit=min(unit,limit/width);
-  function stamp(d,color){
-    let u=0;c.fillStyle=color;
-    for(const ch of s){for(const bits of glyphs[ch]){
-      const l=round(x+(u-width/2)*unit),r=round(x+(u+1+b-width/2)*unit);
-      for(let j=0;j<8;j++)if(bits>>j&1){const t=round(y+(j-3.5)*unit);c.fillRect(l,t+d,r-l,round(y+(j-2.5)*unit)-t)}u++;
-    }u+=1+b}
+  const key=s+'|'+unit.toFixed(3)+'|'+col+'|'+b+'|'+shadow;
+  let it=letterSprCache.get(key);
+  if(!it){
+    const rects=[];
+    function stamp(d,color){let u=0;for(const ch of s){for(const bits of glyphs[ch]){const l=round(x+(u-width/2)*unit),r=round(x+(u+1+b-width/2)*unit);for(let j=0;j<8;j++)if(bits>>j&1){const t=round(y+(j-3.5)*unit);rects.push([l,t+d,r-l,round(y+(j-2.5)*unit)-t,color])}u++}u+=1+b}}
+    if(shadow)stamp(round(shadow),ink);stamp(0,col);
+    let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+    for(const q of rects){minX=min(minX,q[0]);minY=min(minY,q[1]);maxX=max(maxX,q[0]+q[2]);maxY=max(maxY,q[1]+q[3])}
+    if(!rects.length)return;
+    minX=floor(minX);minY=floor(minY);const w=max(1,Math.ceil(maxX-minX))+2,h=max(1,Math.ceil(maxY-minY))+2;
+    const el=document.createElement('canvas');el.width=w;el.height=h;const bc=el.getContext('2d');
+    for(const q of rects){bc.fillStyle=q[4];bc.fillRect(q[0]-minX+1,q[1]-minY+1,q[2],q[3])}
+    it={el,dx:minX-1-round(x),dy:minY-1-round(y)};
+    if(letterSprCache.size>300)letterSprCache.clear();
+    letterSprCache.set(key,it);
   }
-  if(shadow)stamp(round(shadow),ink);stamp(0,col);
+  const sm=c.imageSmoothingEnabled;c.imageSmoothingEnabled=false;c.drawImage(it.el,round(x)+it.dx,round(y)+it.dy);c.imageSmoothingEnabled=sm;
 }
 // Chunky, stepped title type with inset edges, facets and a shaded extrusion.
 const blocks={
@@ -255,11 +271,24 @@ function landscape(c){
   for(const [x,y,r,p] of stars){c.globalAlpha=.64+.32*sin(time*1.7+p);star(c,x,y,r>7?2:r>6?1:0,milk)}
   for(const [x,y,w,p,col] of ripples){c.globalAlpha=.32+.23*sin(time*2+p);rect(c,x+sin(time+p)*6,y,w*(.7+.3*sin(time*1.6+p)),1,col)}
   c.globalAlpha=1;c.drawImage(bank,0,0);
-  for(const {side,x,y,len,dx,seed} of stems){
-    const sway=dx+sin(time*1.4+seed)*4;
-    for(let j=0;j<=len;j+=2){const u=j/len;const px=(side<0?sky.width:0)+side*(x+sway*u*u);
-      if(j<len-27||j>len-6)rect(c,px,y-j,2,3,'#120f2e');else{rect(c,px-2,y-j,6,4,'#1c112e');rect(c,px-1,y-j,3,3,'#72334b');rect(c,px-1,y-j,1,3,'#c06657')}
+  const __m=c.getTransform(),__sc=window.__stemSpr||(window.__stemSpr=new Map());
+  for(let si=0;si<stems.length;si++){
+    const {side,x,y,len,dx,seed}=stems[si],sway=round(dx+sin(time*1.4+seed)*4),key=si+'|'+sway+'|'+Math.round(__m.a*1000);
+    let it=__sc.get(key);
+    if(!it){
+      const baseX=side<0?sky.width:0,ax=round(baseX+side*x),ay=round(y),r0=[];
+      for(let j=0;j<=len;j+=2){const u=j/len,px=baseX+side*(x+sway*u*u);
+        if(j<len-27||j>len-6)r0.push([round(px)-ax,round(y-j)-ay,2,3,'#120f2e']);
+        else{r0.push([round(px-2)-ax,round(y-j)-ay,6,4,'#1c112e'],[round(px-1)-ax,round(y-j)-ay,3,3,'#72334b'],[round(px-1)-ax,round(y-j)-ay,1,3,'#c06657'])}}
+      let x0=0,y0=0,x1=1,y1=1;for(const q of r0){x0=Math.min(x0,q[0]);y0=Math.min(y0,q[1]);x1=Math.max(x1,q[0]+q[2]);y1=Math.max(y1,q[1]+q[3])}
+      x0-=2;y0-=2;x1+=2;y1+=2;const ox=ax+x0,oy=ay+y0,dx0=Math.round(__m.a*ox+__m.c*oy+__m.e),dy0=Math.round(__m.b*ox+__m.d*oy+__m.f);
+      const cv=document.createElement('canvas');cv.width=Math.max(1,Math.ceil(Math.hypot(__m.a,__m.b)*(x1-x0))+8);cv.height=Math.max(1,Math.ceil(Math.hypot(__m.c,__m.d)*(y1-y0))+8);
+      const bc=cv.getContext('2d');bc.setTransform(__m.a,__m.b,__m.c,__m.d,__m.a*ox+__m.c*oy+__m.e-dx0,__m.b*ox+__m.d*oy+__m.f-dy0);
+      for(const q of r0){bc.fillStyle=q[4];bc.fillRect(q[0]-x0,q[1]-y0,q[2],q[3])}
+      it={cv,ox,oy};if(__sc.size>900)__sc.clear();__sc.set(key,it);
     }
+    const ddx=Math.round(__m.a*it.ox+__m.c*it.oy+__m.e),ddy=Math.round(__m.b*it.ox+__m.d*it.oy+__m.f);
+    c.save();c.setTransform(1,0,0,1,0,0);c.imageSmoothingEnabled=false;c.drawImage(it.cv,ddx,ddy);c.restore();
   }
   for(const [sx,sy,p,v] of flies){const x=sx+sin(time*.72*v+p)*12,y=sy+cos(time*v+p*3)*8;
     c.globalAlpha=.62+.36*sin(time*2*v+p);glow(c,x,y,13*v,'#dfff473f');glow(c,x,y,6*v,'#fcf443a5');rect(c,x,y,v>1?2:1,2,'#ffffae')}
@@ -1463,9 +1492,17 @@ window.__MINI_ID__="bricks";
   }
 
   var lastStateLog = '';
+  var lastTipsState = null;
   function tick() {
     var p = probe();
     if (!p) return;
+    if (GAME_ID === 'doge') {
+      var dgPlay = !!(p.st === 'play' && window.__game && (window.__game.state === 'play' || window.__game.state === 'ready'));
+      if (dgPlay !== lastTipsState) {
+        lastTipsState = dgPlay;
+        try { if (window.MiniHost && typeof window.MiniHost.onTipsState === 'function') window.MiniHost.onTipsState(dgPlay); } catch (e) {}
+      }
+    }
     var sline = p.st + '|' + p.outcome + '|' + p.raw + '|' + p.level + '|' + p.e1 + '|' + p.demo;
     if (sline !== lastStateLog) {
       lastStateLog = sline;
